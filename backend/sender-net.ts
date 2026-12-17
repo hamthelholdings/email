@@ -55,7 +55,7 @@ export async function senderAction(path:string,method:string,b:any,ctx:Ctx,confi
  if(current.role!=='admin')reject(403,'Only an admin can configure delivery.');
  if(path==='delivery/sender/connect'){
   await limit('sender-connect:'+current.id,8);
-  if(typeof b.key!=='string'||b.key.trim().length<16||b.key.length>512||/\s/.test(b.key.trim()))reject(400,'Enter a valid Sender.net API token.');
+  if(typeof b.key!=='string'||b.key.trim().length<16||b.key.trim().length>8192||/\s/.test(b.key.trim()))reject(400,'Enter a valid Sender.net API token.');
   const key=b.key.trim();
   await validateSenderToken(key);
   const saved=await db('mr2_delivery_config?id=eq.1&sender_test_state=neq.sending','PATCH',{sender_encrypted_key:await cryptKey(key,secret),sender_test_state:'not_tested',sender_test_campaign:null,sender_test_from:null,sender_test_at:null});

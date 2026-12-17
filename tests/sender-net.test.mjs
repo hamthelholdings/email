@@ -60,3 +60,15 @@ test('unsafe audience verification fails closed before creating a campaign',asyn
  try{await assert.rejects(()=>createSenderCampaign(token,admin.email,identity,'test','test','test'),/isolated/);assert.equal(created,false);}
  finally{globalThis.fetch=original;}
 });
+test('1,000-character Sender access token is forwarded intact and stored securely',async()=>{
+ const f=fixture(),original=globalThis.fetch;
+ const fullToken='a'.repeat(200)+'.'+'b'.repeat(598)+'.'+'c'.repeat(200);
+ assert.equal(fullToken.length,1000);
+ let called=false;
+ globalThis.fetch=async(url,opts)=>{called=true;assert.equal(url,'https://api.sender.net/v2/groups');assert.equal(opts.headers.Authorization,'Bearer '+fullToken);return Response.json({data:[]});};
+ try{
+  const r=await f.action('connect',{key:fullToken});
+  assert.equal(r.ok,true);assert.equal(called,true);assert.equal(await cryptKey(f.config.sender_encrypted_key,secret,true),fullToken);
+  await assert.rejects(()=>f.action('connect',{key:'a'.repeat(8193)}),/valid Sender.net API token/);
+ }finally{globalThis.fetch=original;}
+});
