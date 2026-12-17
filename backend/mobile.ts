@@ -58,6 +58,12 @@ Deno.serve(async(req:Request)=>{
    const found=await db('mr2_invites?token_hash=eq.'+await digest(b.token)+'&used=eq.false&expires_at=gt.'+encodeURIComponent(new Date().toISOString())+'&select=email,role,kind');if(!found?.[0])fail(404,'This invitation has expired or was already used.');return ok(found[0]);
   }
   if(!current)fail(401,'Please sign in to continue.');
+  if(path==='ai/authorize'&&method==='POST'){
+   if(!['command','voice','image'].includes(b.kind))fail(400,'Invalid AI action.');
+   await limit('ai:'+current.id,12);
+   if(!await db('rpc/mr2_ai_reserve','POST',{p_kind:b.kind}))fail(429,'The shared daily AI allowance is used. Try again tomorrow.');
+   return ok({allowed:true});
+  }
   const media=await mediaAction(path,method,b,{dbUrl:DB_URL,secret:SERVICE_KEY,current,limit});if(media!==undefined)return ok(media);
   const delivery=await deliveryAction(input,{db,current,secret:SERVICE_KEY,baseUrl:DB_URL+'/functions/v1/mailroom-delivery',limit});if(delivery!==undefined)return ok(delivery);
   if(path==='auth/password'&&method==='POST'){

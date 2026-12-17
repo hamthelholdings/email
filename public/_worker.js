@@ -1,7 +1,7 @@
 const MAX_BODY=2100000;
 const cookieName='__Host-mailroom';
 const securityHeaders={
- 'X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','X-Frame-Options':'DENY','Permissions-Policy':'camera=(), microphone=(), geolocation=()',
+ 'X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','X-Frame-Options':'DENY','Permissions-Policy':'camera=(), microphone=(self), geolocation=()',
  'Content-Security-Policy':"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self'; frame-src 'self' about:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
 };
 const respond=(status,value,cookie)=>new Response(JSON.stringify(value),{status,headers:{...securityHeaders,'Cache-Control':'no-store','Content-Type':'application/json; charset=utf-8',...(cookie?{'Set-Cookie':cookie}:{})}});
@@ -28,7 +28,28 @@ export default {async fetch(request,env){
   }
   const session=(request.headers.get('Cookie')||'').split(';').map(s=>s.trim()).find(s=>s.startsWith(cookieName+'='))?.slice(cookieName.length+1)||'';
   const ip=request.headers.get('CF-Connecting-IP')||'unknown';
-  const upstream=await fetch(backend,{method:'POST',headers:{'Content-Type':'application/json','x-mailroom-proxy':key},body:JSON.stringify({path,method,body,session,ip}),redirect:'manual'});
+  const callBackend=(p,m,b)=>fetch(backend,{method:'POST',headers:{'Content-Type':'application/json','x-mailroom-proxy':key},body:JSON.stringify({path:p,method:m,body:b,session,ip}),redirect:'manual'});
+  if(['ai/command','ai/voice','ai/image'].includes(path)){
+   if(method!=='POST')return respond(405,{error:'Method not allowed.'});
+   if(!session)return respond(401,{error:'Please sign in to continue.'});
+   if(!env.AI_ENGINE)return respond(503,{error:'Hamthel AI is awaiting hosting configuration.'});
+   const kind=path.split('/')[1];
+   if(kind==='command'&&(typeof body.prompt!=='string'||!body.prompt.trim()||body.prompt.length>4000||typeof body.context!=='string'||body.context.length>6500))return respond(400,{error:'Enter a command under 4,000 characters.'});
+   if(kind==='voice'&&(typeof body.audio!=='string'||body.audio.length>1600000||body.audio.length<30))return respond(400,{error:'Choose a short recording under 1.2 MB.'});
+   if(kind==='image'&&(typeof body.prompt!=='string'||!body.prompt.trim()||body.prompt.length>1000))return respond(400,{error:'Enter an image description.'});
+   const permit=await callBackend('ai/authorize','POST',{kind});const allowance=await permit.json();
+   if(!permit.ok||allowance.allowed!==true)return respond(permit.status>=400?permit.status:403,{error:allowance.error||'AI access is not available.'});
+   const result=await env.AI_ENGINE.fetch('https://mailroom-ai.internal/run',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({kind,...(kind==='voice'?{audio:body.audio}:kind==='image'?{prompt:body.prompt}:{prompt:body.prompt,context:body.context})})});
+   const answer=await result.json();
+   if(!result.ok)return respond(result.status,{error:answer.error||'AI could not complete this request.'});
+   if(kind==='image'){
+    const saved=await callBackend('media/upload','POST',{data:answer.data,mime:answer.mime});
+    const media=await saved.json();return respond(saved.status,saved.ok?{url:media.url}:{error:media.error||'Could not save the generated image.'});
+   }
+   return respond(200,answer);
+  }
+  if(path==='ai/authorize')return respond(404,{error:'Not found.'});
+  const upstream=await callBackend(path,method,body);
   if(upstream.status>=300&&upstream.status<400)return respond(502,{error:'The account service is temporarily unavailable. Please retry.'});
   const data=await upstream.json();
   let cookie;

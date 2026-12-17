@@ -28,8 +28,9 @@ export function DeliverySettings({status,refresh}:{status:DeliveryStatus|null;re
  <small>{status?.usedToday||0} / {status?.dailyLimit||300} daily attempts reserved (UTC). Campaigns, tests, and follow-ups share the limit. Brevo’s own limits also apply; larger queues continue on following days.</small><a className="text-button" href="https://app.brevo.com/settings/keys/api" target="_blank" rel="noreferrer">Open Brevo API settings ↗</a>
  </section></>;
 }
-export function CampaignDelivery({campaign,status,isAdmin,count,ensureSaved,refresh,onSetup,onReports}:{campaign:{id:string;subject:string};status:DeliveryStatus|null;isAdmin:boolean;count:number;ensureSaved:()=>Promise<boolean>;refresh:()=>Promise<void>;onSetup:()=>void;onReports:()=>void}){
- const [when,setWhen]=useState(''),[mode,setMode]=useState('now'),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('');const request=useRef<{id:string;signature:string}|null>(null);
+export function CampaignDelivery({campaign,status,isAdmin,count,ensureSaved,refresh,onSetup,onReports}:{campaign:{id:string;subject:string;suggestedSchedule?:string};status:DeliveryStatus|null;isAdmin:boolean;count:number;ensureSaved:()=>Promise<boolean>;refresh:()=>Promise<void>;onSetup:()=>void;onReports:()=>void}){
+ const suggested=campaign.suggestedSchedule&&Number.isFinite(+new Date(campaign.suggestedSchedule))&&+new Date(campaign.suggestedSchedule)>Date.now()?new Date(campaign.suggestedSchedule):null;
+ const [when,setWhen]=useState(suggested?new Date(suggested.getTime()-suggested.getTimezoneOffset()*60000).toISOString().slice(0,16):''),[mode,setMode]=useState(suggested?'schedule':'now'),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('');const request=useRef<{id:string;signature:string}|null>(null);
  async function send(test:boolean){if(busy)return;const scheduledAt=mode==='schedule'&&!test?new Date(when).toISOString():null;
  if(!test&&!count){setError('Add subscribed contacts first.');return;}
  const description=test?'Queue one test email to your own signed-in account?':`Queue “${campaign.subject}” for up to ${count} subscribed recipients ${scheduledAt?'on '+new Date(scheduledAt).toLocaleString():'now'}? Unsubscribed and blocked contacts are excluded.`;
