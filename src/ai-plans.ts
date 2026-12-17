@@ -10,14 +10,20 @@ export type AiPlan={action:'campaign'|'sequence'|'answer'|'template'|'edit_campa
 export const clean=(v:unknown,max:number)=>typeof v==='string'?v.trim().slice(0,max):'';
 export const oneLine=(v:unknown,max:number)=>clean(v,max).replace(/[\r\n]+/g,' ');
 export const CHOOSE_AUDIENCE='Choose audience';
+export function normalizeAiPlan(v:unknown):unknown{
+ if(!v||typeof v!=='object')return v;const p={...v} as Record<string,unknown>;const allowed=new Set(['name','subject','preview','title','kicker','body','category','description','layout','accent','buttonLabel','buttonUrl','segment','scheduledAt','imagePrompt','steps']);const changes:string[]=[];
+ for(const child of [p.template,p.campaign,p.sequence,p.design])if(child&&typeof child==='object'&&!Array.isArray(child))for(const [key,value] of Object.entries(child))if(allowed.has(key)&&p[key]===undefined)p[key]=value;
+ if(Array.isArray(p.changes))for(let entry of p.changes){if(typeof entry==='string'&&entry.startsWith('{'))try{entry=JSON.parse(entry)}catch{};if(typeof entry==='string'&&allowed.has(entry))changes.push(entry);else if(entry&&typeof entry==='object'){if(typeof entry.field==='string'&&allowed.has(entry.field)&&'value' in entry){p[entry.field]=entry.value;changes.push(entry.field)}else for(const [key,value] of Object.entries(entry))if(allowed.has(key)){if(p[key]===undefined||String(p.action).startsWith('edit_'))p[key]=value;changes.push(key)}}}
+ for(const key of [...allowed,'targetId','page','reply'])if(typeof p[key]==='string'&&/^null$/i.test(String(p[key]).trim()))p[key]='';p.changes=[...new Set(changes)];return p;
+}
 export function validPlan(v:unknown):v is AiPlan{return !!v&&typeof v==='object'&&['campaign','sequence','answer','template','edit_campaign','edit_template','edit_sequence','navigate'].includes((v as AiPlan).action)}
-const commandLinks=(prompt:string)=>[...new Set((prompt.match(/https?:\/\/[^\s<>"']+/g)||[]).map(u=>webLink(u.replace(/[.,;!?]+$/,''))).filter(Boolean))].slice(0,8);
+export const commandLinks=(prompt:string)=>[...new Set((prompt.match(/https?:\/\/[^\s<>"']+/g)||[]).map(u=>webLink(u.replace(/[.,;!?]+$/,''))).filter(Boolean))].slice(0,8);
 export function normalizeSchedule(v:unknown,now=Date.now()){
  const s=clean(v,50);if(!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?(?:Z|[+-]\d{2}:\d{2})$/.test(s))return undefined;
  const t=Date.parse(s);return Number.isFinite(t)&&t>now&&t<now+366*86400000?new Date(t).toISOString():undefined;
 }
 export function toCampaign(plan:AiPlan,brand:BrandIdentity,tags:string[],prompt:string,imageUrl?:string):AiCampaign{
- const subject=oneLine(plan.subject,250),body=clean(plan.body,30000);
+ const subject=oneLine(plan.subject,250)||oneLine(plan.title,180)||oneLine(plan.name,140),body=clean(plan.body,30000);
  if(!subject||!body)throw Error('AI did not provide a complete email. Try giving it more detail.');
  const category=clean(plan.category,100).toLowerCase();
  const template=selectLayout(plan,category);
@@ -33,7 +39,7 @@ export function toCampaign(plan:AiPlan,brand:BrandIdentity,tags:string[],prompt:
  const segment=found||((desired.toLowerCase()==='all subscribers'&&allRequested)?'All subscribers':CHOOSE_AUDIENCE);
  const blocks=[];
  if(imageUrl&&webLink(imageUrl,true))blocks.push({...newBlock('image'),src:imageUrl,alt:'AI-generated campaign visual',placement:'above' as const});
- for(const url of links.filter(u=>u!==buttonUrl).slice(0,MAX_BLOCKS-blocks.length)){
+ for(const url of links.filter(u=>u!==buttonUrl&&u!==imageUrl).slice(0,MAX_BLOCKS-blocks.length)){
   const isVideo=/^https?:\/\/(?:www\.)?(?:youtube\.com|youtu\.be|vimeo\.com)\//i.test(url);
   const isPhoto=/\.(?:png|jpe?g|webp|gif)(?:\?|$)/i.test(url)&&webLink(url,true);
   if(isVideo)blocks.push({...newBlock('video'),href:url,title:'Watch video'});

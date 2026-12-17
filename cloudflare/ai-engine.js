@@ -16,6 +16,7 @@ function normalizePlan(plan){
   }
  }
  normalized.changes=[...new Set(changes)];
+ if(['template','campaign'].includes(plan.action)&&!(typeof normalized.subject==='string'&&normalized.subject.trim()&&!/^null$/i.test(normalized.subject.trim())))normalized.subject=normalized.title||normalized.name||'';
  for(const k of ['reply','targetId','page',...fields])if(typeof normalized[k]==='string'&&/^null$/i.test(normalized[k].trim()))normalized[k]='';
  return normalized;
 }

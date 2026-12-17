@@ -52,3 +52,6 @@ test('worker normalizes alternate model edit formats without permitting arbitrar
  const r=await engine.fetch(new Request('https://mailroom-ai.internal/run',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({kind:'command',prompt:'Edit',context:'{}'})}),env);
  const p=(await r.json()).plan;assert.deepEqual(p.changes,['subject','body']);assert.equal(p.subject,'New subject');assert.equal(p.body,'New copy');assert.equal(p.targetId,'existing');assert.equal(p.id,undefined);
 });
+test('an AI-generated title provides a safe subject when the model omits a subject',()=>{
+ const t=toSavedTemplate({action:'template',title:'A season of joy',body:'Warm holiday wishes to everyone.',layout:'seasonal'},brand,'Create a holiday template','https://media.example/christmas.png');assert.equal(t.subject,'A season of joy');assert.equal(t.design.blocks[0].src,'https://media.example/christmas.png');
+});

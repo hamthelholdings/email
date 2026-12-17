@@ -5,7 +5,7 @@ import {templates} from './templates';
 import {BRAND_LINKS} from './email-media';
 import type {BrandIdentity} from './email-media';
 import type {DeliveryStatus} from './Delivery';
-import {clean,validPlan,toCampaign,toSequence,CHOOSE_AUDIENCE,toSavedTemplate,editCampaign,editSavedTemplate,editSequence,isEditRequest,aiLayouts} from './ai-plans';
+import {clean,validPlan,toCampaign,toSequence,CHOOSE_AUDIENCE,toSavedTemplate,editCampaign,editSavedTemplate,editSequence,isEditRequest,aiLayouts,normalizeAiPlan,commandLinks} from './ai-plans';
 import type {AiCampaign,AiSequence,SavedTemplate,DraftForAI} from './ai-plans';
 type Msg={role:'user'|'assistant';text:string;campaign?:AiCampaign;sequence?:AiSequence;template?:SavedTemplate;image?:string;updated?:boolean};
 export type AiTarget={type:'campaign';item:DraftForAI}|{type:'template';item:SavedTemplate}|{type:'sequence';item:AiSequence};
@@ -21,7 +21,7 @@ export default function HamthelAI(p:Props){
  useEffect(()=>{if(p.visible)tail.current?.scrollIntoView({behavior:'smooth',block:'end'})},[messages,stage,p.visible]);
  const push=(m:Msg)=>{if(live.current){history.current=[...history.current,m].slice(-20);setMessages(v=>[...v,m].slice(-40))}};
  const targets=()=>{const x=latest.current;return [...x.campaignList.map(item=>({type:'campaign' as const,item})),...x.templateList.map(item=>({type:'template' as const,item})),...x.sequenceList.map(item=>({type:'sequence' as const,item}))]};
- function resolveTarget(prompt:string):AiTarget|null{const all=targets(),q=prompt.toLowerCase();const named=all.filter(t=>t.item.name.length>=4&&q.includes(t.item.name.toLowerCase()));if(named.length===1)return named[0];if(named.length>1)return null;return (selectedKey?all.find(t=>t.type+':'+t.item.id===selectedKey):null)||latest.current.target||(previousTarget.current?(all.find(t=>t.type===previousTarget.current?.type&&t.item.id===previousTarget.current?.item.id)||previousTarget.current):null)||null;}
+ function resolveTarget(prompt:string):AiTarget|null{const all=targets(),q=prompt.toLowerCase();const named=all.filter(t=>t.item.name.length>=4&&q.includes(t.item.name.toLowerCase())).sort((a,b)=>b.item.name.length-a.item.name.length);if(named.length===1||named.length>1&&named[0].item.name.length>named[1].item.name.length)return named[0];if(named.length>1)return null;return (selectedKey?all.find(t=>t.type+':'+t.item.id===selectedKey):null)||latest.current.target||(previousTarget.current?(all.find(t=>t.type===previousTarget.current?.type&&t.item.id===previousTarget.current?.item.id)||previousTarget.current):null)||null;}
  function describeTarget(t:AiTarget|null){if(!t)return null;const item=t.item;if(t.type==='sequence')return {type:t.type,id:item.id,name:item.name,trigger:t.item.trigger,steps:t.item.steps.slice(0,10).map(s=>({...s,body:s.body.slice(0,800)}))};const c=t.item;return {type:t.type,id:c.id,name:c.name,subject:c.subject,preview:c.preview,body:c.body.slice(0,8500),design:c.design?{...c.design,blocks:c.design.blocks?.map(b=>({type:b.type,title:b.title,alt:b.alt,placement:b.placement})).slice(0,10)}:null,segment:'segment' in c?c.segment:undefined};}
  function context(target:AiTarget|null){
   const x=latest.current,s=x.status;
@@ -36,12 +36,14 @@ export default function HamthelAI(p:Props){
   const prompt=input.trim();if(!prompt||running.current||!live.current)return;const target=resolveTarget(prompt);
   running.current=true;setBusy(true);setError('');setCommand('');push({role:'user',text:prompt});setStage('Understanding your request…');
   try{
-   const r=await api<{plan:unknown}>('ai/command',{prompt,context:context(target)});if(!validPlan(r.plan))throw Error('The AI returned an invalid plan. Try again.');
-   const plan=r.plan;let image:string|undefined;let imageNote='';
+   const r=await api<{plan:unknown}>('ai/command',{prompt,context:context(target)});const plan=normalizeAiPlan(r.plan);if(!validPlan(plan))throw Error('The AI returned an invalid plan. Try again.');
+   // Validate the draft before spending an image generation request.
+   if(plan.action==='template'||plan.action==='campaign')toCampaign(plan,latest.current.brand,latest.current.tags,prompt);
+   let image:string|undefined=commandLinks(prompt).find(url=>/\.(png|jpe?g|webp|gif)(?:\?|$)/i.test(url)&&url.startsWith('https://'));let imageNote='';
    const askedImage=/\b(image|images|banner|visual|poster|flyer|graphic|photograph|photo|picture|illustration|artwork)\b/i.test(prompt)&&/\b(create|generate|design|add|include|make|with|show|produce|replace|change|update)\b/i.test(prompt);
    const needsTemplateImage=plan.action==='template'&&!/\b(no (?:image|images|picture|pictures)|without (?:an? )?(?:image|images|picture|pictures))\b/i.test(prompt);
    const imagePrompt=clean(plan.imagePrompt,1000)||(needsTemplateImage?'Premium editorial email hero artwork for '+clean(plan.name,140)+'; '+clean(plan.title,180)+', festive or topic-appropriate imagery, no text, no logo.':'');
-   if((askedImage||needsTemplateImage)&&imagePrompt){
+   if(!image&&(askedImage||needsTemplateImage)&&imagePrompt){
     setStage('Creating your visual…');try{const media=await api<{url:string}>('ai/image',{prompt:imagePrompt});image=media.url}catch(e){imageNote=' Image generation was unavailable: '+(e as Error).message}
    }
    if(!live.current)return;

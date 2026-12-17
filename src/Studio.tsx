@@ -35,7 +35,7 @@ function download(name:string,body:string,type:string){const a=document.createEl
 const active=data.contacts.filter(c=>c.status==='Subscribed'),tags=Array.from(new Set(data.contacts.flatMap(c=>c.tags.split(',').map(x=>x.trim()).filter(Boolean))));
 const savedTemplates=(Array.isArray(data.savedTemplates)?data.savedTemplates:[]).filter(isSavedTemplate);
 const currentTarget:AiTarget|null=aiTarget||(tab==='Campaigns'&&editing?{type:'campaign',item:editing}:tab==='Sequences'&&sequence?{type:'sequence',item:sequence}:null);
-function openAi(target?:AiTarget){setMobile(false);if(target)setAiTarget(target);setAiDrawer(true)}
+function openAi(target?:AiTarget){setMobile(false);setAiTarget(target||null);setAiDrawer(true)}
 function useCustom(t:SavedTemplate){setEditing(useSavedTemplate(t));setPreview(true);setTab('Campaigns');setAiDrawer(false);setAiTarget(null)}
 const html=renderEmail(editing || {body:''},data.settings);
 async function addContact(e:React.FormEvent){e.preventDefault();const email=contact.email.trim().toLowerCase();if(!consent){setToast('Confirm permission to email this contact.');return}if(data.contacts.some(c=>c.email===email&&c.id!==editingContact)){setToast('This email already exists.');return}if(await persist({...data,contacts:editingContact?data.contacts.map(c=>c.id===editingContact?{...c,...contact,email}:c):[{...contact,email,id:uid(),status:'Subscribed'},...data.contacts]})){setModal('');setEditingContact(null);setContact({name:'',email:'',tags:''});setConsent(false);setToast('Contact saved.')}}
