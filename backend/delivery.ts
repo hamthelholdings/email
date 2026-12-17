@@ -1,3 +1,4 @@
+import {senderAction,senderStatus} from './sender-net.ts';
 import {cryptKey,DeliveryError,reject,normalizeEmail,hex,random,fixedEqual,eligible,validateMessage,renderForRecipient,textForRecipient,eventStatus,unsubscribePage} from './delivery-core.ts';
 type DB=(path:string,method?:string,body?:unknown)=>Promise<any>;
 type Context={db:DB;secret:string;baseUrl:string;current:any;limit:(key:string,max:number)=>Promise<void>};
@@ -20,9 +21,10 @@ export async function deliveryAction(input:any,ctx:Context):Promise<any>{
  const config=await cfg(db),w=await workspace(db);
  if(path==='delivery/status'&&method==='GET'){
   const today=new Date().toISOString().slice(0,10);const [daily,automations,totals]=await Promise.all([db('mr2_daily?day=eq.'+today+'&select=reserved'),db('mr2_automations?select=sequence_id,enabled'),db('rpc/mr2_delivery_totals','POST',{})]);
-  return {connected:!!config.encrypted_key,enabled:config.enabled,verifiedSender:config.verified_sender||'',senderReady:Boolean(config.verified_sender&&config.verified_sender===normalizeEmail(w.settings.from)),dailyLimit:config.daily_limit,usedToday:daily[0]?.reserved||0,webhookReady:!!config.webhook_id,workerAt:config.last_worker_at,workerReady:!!config.worker_hash,error:current.role==='admin'?config.last_error:null,automations,totals};
+  return {senderNet:current.role==='admin'?senderStatus(config):undefined,connected:!!config.encrypted_key,enabled:config.enabled,verifiedSender:config.verified_sender||'',senderReady:Boolean(config.verified_sender&&config.verified_sender===normalizeEmail(w.settings.from)),dailyLimit:config.daily_limit,usedToday:daily[0]?.reserved||0,webhookReady:!!config.webhook_id,workerAt:config.last_worker_at,workerReady:!!config.worker_hash,error:current.role==='admin'?config.last_error:null,automations,totals};
  }
  if(current.role!=='admin')reject(403,'Only an admin can configure delivery or send emails.');
+ if(path.startsWith('delivery/sender/'))return senderAction(path,method,b,ctx,config,w);
  if(path==='delivery/connect'&&method==='POST'){
   await limit('brevo:'+current.id,8);
   if(typeof b.key!=='string'||b.key.trim().length<30||b.key.length>512)reject(400,'Enter your Brevo API key.');
@@ -128,3 +130,4 @@ export async function deliveryPublic(req:Request,db:DB,secret:string,baseUrl:str
 }
 
 export {DeliveryError};
+

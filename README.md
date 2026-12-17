@@ -43,3 +43,7 @@ npx tsc --noEmit --strict --skipLibCheck --target ES2022 --lib ES2022,DOM --modu
 No real delivery was performed during implementation. Brevo sender acceptance and inbox delivery require the owner’s API key, verified sender, and an explicit test send. Android source is included; an existing installed APK must be rebuilt/signed to receive the latest bundled frontend. The web app receives updates through Vercel.
 
 Keep `mailroom.hamthelholdings.com` for this website. Do not change `mail.hamthelholdings.com` or existing email MX/TXT records.
+
+## Sender.net migration pilot
+
+An admin can connect a Sender.net API token under Settings → Sender.net migration. It is validated with a read-only API call, encrypted on the server, and not returned to the browser. Use Send private test to create and send a single isolated Sender.net marketing campaign to the signed-in admin, without activating automations or re-subscribing an existing opted-out address. Inspect the actual inbox, branding, unsubscribe and campaign report before approving a provider switch. Test acceptance is not proof of inbox delivery. The live Brevo queue is unchanged; full marketing delivery migration and report reconciliation remain separate steps. Sender's account-level marketing webhooks require a paid plan; the free integration should use API reconciliation. Apply the additive backend/sender-net.sql migration and deploy the updated mailroom-v2 and mailroom-mobile functions with their existing relative dependencies plus backend/sender-net.ts. No API token belongs in Git.
