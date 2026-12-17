@@ -1,3 +1,5 @@
+import {mediaAction} from './media.ts';
+import {validMediaDesign,validBrandSettings} from '../src/email-media.ts';
 import {deliveryAction,DeliveryError,suppressedWorkspace} from './delivery.ts';
 // Supabase Edge Function: no dependency on Supabase Auth or other app accounts.
 import {digest,equal,passwordHash,token,validPassword,email} from './crypto.mjs';
@@ -8,7 +10,7 @@ async function db(path:string,method='GET',body?:unknown){const r=await fetch(DB
 function profile(u:any){return {id:u.id,email:u.email,name:u.name,role:u.role,founder:u.founder};}
 function fail(status:number,message:string):never{throw new HttpError(status,message)}
 async function limit(key:string,max:number){if(!await db('rpc/mr2_rate','POST',{p_key:await digest(key),p_limit:max}))fail(429,'Too many attempts. Please wait 15 minutes and try again.');}
-function validWorkspace(b:any){if(!b||!Array.isArray(b.contacts)||b.contacts.length>10000||!Array.isArray(b.campaigns)||b.campaigns.length>300||!Array.isArray(b.sequences)||b.sequences.length>100||!b.settings)return false;const short=(x:any,n=10000)=>typeof x==='string'&&x.length<=n;const ids=new Set();for(const c of b.contacts){if(!c||!short(c.id,100)||ids.has(c.id)||!email(c.email)||!short(c.name)||!short(c.tags)||!['Subscribed','Unsubscribed'].includes(c.status))return false;ids.add(c.id)}for(const c of b.campaigns){if(!c||!['id','name','subject','preview','body','segment','status','date'].every(k=>short(c[k],k==='body'?100000:10000))||c.status!=='Draft')return false}for(const s of b.sequences){if(!s||!short(s.id,100)||!short(s.name)||!short(s.trigger)||!Array.isArray(s.steps)||!s.steps.length||s.steps.length>100||s.steps.some((x:any)=>!x||!short(x.subject)||!short(x.body,100000)||!Number.isInteger(x.days)||x.days<0||x.days>365))return false}return ['company','from','reply','address','color'].every(k=>short(b.settings[k]))&&/^#[0-9a-f]{6}$/i.test(b.settings.color)}
+function validWorkspace(b:any){if(!b||!Array.isArray(b.contacts)||b.contacts.length>10000||!Array.isArray(b.campaigns)||b.campaigns.length>300||!Array.isArray(b.sequences)||b.sequences.length>100||!b.settings)return false;const short=(x:any,n=10000)=>typeof x==='string'&&x.length<=n;const ids=new Set();for(const c of b.contacts){if(!c||!short(c.id,100)||ids.has(c.id)||!email(c.email)||!short(c.name)||!short(c.tags)||!['Subscribed','Unsubscribed'].includes(c.status))return false;ids.add(c.id)}for(const c of b.campaigns){if(!c||!['id','name','subject','preview','body','segment','status','date'].every(k=>short(c[k],k==='body'?100000:10000))||c.status!=='Draft'||!validMediaDesign(c.design))return false}for(const s of b.sequences){if(!s||!short(s.id,100)||!short(s.name)||!short(s.trigger)||!Array.isArray(s.steps)||!s.steps.length||s.steps.length>100||s.steps.some((x:any)=>!x||!short(x.subject)||!short(x.body,100000)||!Number.isInteger(x.days)||x.days<0||x.days>365))return false}return validBrandSettings(b.settings)&&['company','from','reply','address','color'].every(k=>short(b.settings[k]))&&/^#[0-9a-f]{6}$/i.test(b.settings.color)}
 Deno.serve(async(req:Request)=>{
  try{
   if(req.method!=='POST')fail(405,'Method not allowed.');
@@ -56,6 +58,7 @@ Deno.serve(async(req:Request)=>{
    const found=await db('mr2_invites?token_hash=eq.'+await digest(b.token)+'&used=eq.false&expires_at=gt.'+encodeURIComponent(new Date().toISOString())+'&select=email,role,kind');if(!found?.[0])fail(404,'This invitation has expired or was already used.');return ok(found[0]);
   }
   if(!current)fail(401,'Please sign in to continue.');
+  const media=await mediaAction(path,method,b,{dbUrl:DB_URL,secret:SERVICE_KEY,current,limit});if(media!==undefined)return ok(media);
   const delivery=await deliveryAction(input,{db,current,secret:SERVICE_KEY,baseUrl:DB_URL+'/functions/v1/mailroom-delivery',limit});if(delivery!==undefined)return ok(delivery);
   if(path==='auth/password'&&method==='POST'){
    await limit('password:'+current.id,8);if(typeof b.oldPassword!=='string'||b.oldPassword.length>128||!equal(await passwordHash(b.oldPassword,current.salt),current.password_hash))fail(401,'Your current password is incorrect.');if(!validPassword(b.password))fail(400,'Use a password between 12 and 128 characters.');

@@ -3,7 +3,8 @@ import {ArrowRight,Check,Eye,Mail,Monitor,Search,Smartphone,X} from 'lucide-reac
 import {defaultDesign,renderEmail,safeColor,safeLink,templates} from './templates';
 import type {EmailDesign,EmailTemplate} from './templates';
 
-type Identity={company:string;address:string;color:string};
+import type {BrandIdentity} from './email-media';
+type Identity=BrandIdentity;
 export function EmailPreview({html,title='Email preview'}:{html:string;title?:string}) {
   const [device,setDevice]=useState<'desktop'|'mobile'>('desktop');
   return <section className="email-preview-surface" aria-label={title}>
@@ -16,7 +17,7 @@ export function EmailPreview({html,title='Email preview'}:{html:string;title?:st
   </section>;
 }
 
-export function DesignEditor({value,onChange}:{value:EmailDesign;onChange:(next:EmailDesign)=>void}) {
+export function DesignEditor({value,onChange,brandColor}:{value:EmailDesign;onChange:(next:EmailDesign)=>void;brandColor?:string}) {
   const change=(key:keyof EmailDesign,next:string)=>onChange({...value,[key]:next});
   const preset=templates.find(t=>t.id===value.templateId) || templates[0];
   const invalidLink=Boolean(value.buttonUrl.trim() && !safeLink(value.buttonUrl));
@@ -26,7 +27,7 @@ export function DesignEditor({value,onChange}:{value:EmailDesign;onChange:(next:
       const next=templates.find(t=>t.id===e.target.value)!;
       onChange({...value,templateId:next.id,accent:next.accent});
     }}>{templates.map(t=><option key={t.id} value={t.id}>{t.name}</option>)}</select></label>
-    <label>Accent color<div className="accent-control"><input type="color" aria-label="Email accent color" value={safeColor(value.accent,preset.accent)} onChange={e=>change('accent',e.target.value)}/><span>{safeColor(value.accent,preset.accent).toUpperCase()}</span><button type="button" className="text-button" onClick={()=>change('accent',preset.accent)}>Reset</button></div></label></div>
+    <label>Accent color<div className="accent-control"><input type="color" aria-label="Email accent color" value={safeColor(value.accent,preset.accent)} onChange={e=>change('accent',e.target.value)}/><span>{safeColor(value.accent,preset.accent).toUpperCase()}</span><button type="button" className="text-button" onClick={()=>change('accent',preset.accent)}>Reset</button>{brandColor&&<button type="button" className="text-button" onClick={()=>change('accent',brandColor)}>Use brand color</button>}</div></label></div>
     <label>Small heading<input maxLength={120} value={value.kicker} onChange={e=>change('kicker',e.target.value)}/></label>
     <label>Main headline<input maxLength={180} value={value.title} onChange={e=>change('title',e.target.value)}/></label>
     <div className="two-col"><label>Button label<input maxLength={80} value={value.buttonLabel} onChange={e=>change('buttonLabel',e.target.value)}/></label>
@@ -47,7 +48,7 @@ export function TemplateGallery({identity,onUse}:{identity:Identity;onUse:(templ
   const results=templates.filter(t=>(category==='All templates'||t.tag===category) && `${t.name} ${t.tag} ${t.description}`.toLowerCase().includes(query.toLowerCase()));
   return <>
     <div className="page-heading"><div><div className="eyebrow">GOOD DESIGN. BETTER CONVERSATIONS.</div><h1>A beautiful place to start.</h1><p>Thoughtfully designed emails, ready for your company’s voice.</p></div><span className="template-count">{templates.length} curated designs</span></div>
-    <section className="template-intro"><div><span className="template-intro-label">THE HAMTHEL MAIL ROOM COLLECTION</span><h2>Make the right impression.<br/>Every time you press send.</h2><p>Rich color. Clear typography. Space for your story.<br/>Pick a starting point and make it unmistakably yours.</p></div><div className="collection-swatches" aria-hidden="true">{['#24634b','#234cc1','#6a37a5','#a73f25','#08666a','#8a6826'].map((c,i)=><span key={c} style={{background:c,transform:`rotate(${(i-2)*8}deg)`}}/>)}</div><div className="collection-features"><span><Check size={14}/>Responsive layouts</span><span><Check size={14}/>Editable colors & content</span><span><Check size={14}/>HTML preview export</span></div></section>
+    <section className="template-intro"><div><span className="template-intro-label">THE HAMTHEL MAIL ROOM COLLECTION</span><h2>Make the right impression.<br/>Every time you press send.</h2><p>Rich color. Clear typography. Space for your story.<br/>Pick a starting point and make it unmistakably yours.</p></div><div className="collection-swatches" aria-hidden="true">{['#24634b','#234cc1','#6a37a5','#a73f25','#08666a','#8a6826'].map((c,i)=><span key={c} style={{background:c,transform:`rotate(${(i-2)*8}deg)`}}/>)}</div><div className="collection-features"><span><Check size={14}/>Responsive layouts</span><span><Check size={14}/>Images, video links & brand kit</span><span><Check size={14}/>HTML preview export</span></div></section>
     {selected && <section className="template-detail card"><div className="template-detail-heading"><div><span className="eyebrow">{selected.tag}</span><h2 ref={heading} tabIndex={-1}>{selected.name}</h2><p>{selected.description}</p></div><button className="icon-button" aria-label="Close template preview" onClick={()=>setSelected(null)}><X size={20}/></button></div><EmailPreview html={renderEmail({...selected,design:{...defaultDesign(selected),buttonUrl:'https://example.com'}},identity)} title={selected.name+' full preview'}/><p className="template-sample-note">Sample text and button destination. Add your own website address in the campaign editor.</p><button className="primary" onClick={()=>onUse(selected)}>Use this template <ArrowRight size={16}/></button></section>}
     <div className="template-tools"><div className="template-filters" role="group" aria-label="Filter templates">{categories.map(c=><button key={c} aria-pressed={category===c} onClick={()=>setCategory(c)}>{c}</button>)}</div><label className="search template-search"><Search size={16}/><input aria-label="Search templates" placeholder="Find your style…" value={query} onChange={e=>setQuery(e.target.value)}/></label></div>
     <p className="template-results" aria-live="polite">{results.length} {results.length===1?'template':'templates'}{category!=='All templates'?` · ${category}`:''}</p>

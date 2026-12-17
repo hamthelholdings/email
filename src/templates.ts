@@ -1,6 +1,8 @@
+import {brandLogo,brandFooter,renderMediaRows,richText,webLink} from './email-media.ts';
+import type {EmailBlock,BrandIdentity} from './email-media.ts';
 export type EmailDesign = {
   templateId: string; title: string; kicker: string;
-  buttonLabel: string; buttonUrl: string; accent: string;
+  buttonLabel: string; buttonUrl: string; accent: string; blocks?: EmailBlock[];
 };
 export type EmailTemplate = {
   id: string; name: string; tag: string; description: string;
@@ -3026,7 +3028,7 @@ export const templates: EmailTemplate[] = [
 ];
 
 export function defaultDesign(t: EmailTemplate): EmailDesign {
-  return {templateId:t.id,title:t.title,kicker:t.kicker,buttonLabel:t.buttonLabel,buttonUrl:'',accent:t.accent};
+  return {templateId:t.id,title:t.title,kicker:t.kicker,buttonLabel:t.buttonLabel,buttonUrl:'',accent:t.accent,blocks:[]};
 }
 export function escapeHtml(value: string) {
   return value.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]!));
@@ -3035,14 +3037,14 @@ export function safeColor(value: unknown, fallback: string) {
   return typeof value==='string' && /^#[0-9a-f]{6}$/i.test(value) ? value : fallback;
 }
 export function safeLink(value: string) {
-  try { const u=new URL(value.trim()); return ['https:','http:'].includes(u.protocol) && !u.username && !u.password ? u.href : ''; } catch { return ''; }
+  return webLink(value);
 }
 function buttonInk(hex: string) {
   const values=[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255).map(v=>v<=0.04045?v/12.92:((v+0.055)/1.055)**2.4);
   return values[0]*0.2126+values[1]*0.7152+values[2]*0.0722 > 0.179 ? '#14231f' : '#ffffff';
 }
 type RenderInput = {body:string;subject?:string;preview?:string;design?:EmailDesign};
-type Identity = {company:string;address:string;color:string};
+type Identity = BrandIdentity;
 export function renderEmail(campaign:RenderInput,identity:Identity,recipient?:{name:string;unsubscribeUrl:string}) {
   const resolve=(s:string)=>s.replaceAll('{{name}}',recipient?.name || 'Alex').replaceAll('{{company}}',identity.company);
   const text=(s:string)=>escapeHtml(resolve(s));
@@ -3057,11 +3059,11 @@ export function renderEmail(campaign:RenderInput,identity:Identity,recipient?:{n
     const lines=block.split('\n');
     const titled=lines.length>1 && /^[A-Z\d &’'—:.,!?-]+$/.test(lines[0]) && lines[0].length<80;
     const label=titled?`<p style="margin:0 0 10px;font:700 11px/1.5 Arial,sans-serif;letter-spacing:1.5px;color:${accent}">${escapeHtml(lines.shift()!)}</p>`:'';
-    const body=`${label}<p style="margin:0;font:16px/1.8 Arial,sans-serif;color:#34443d;overflow-wrap:anywhere">${escapeHtml(lines.join('\n')).replaceAll('\n','<br>')}</p>`;
+    const body=`${label}<p style="margin:0;font:16px/1.8 Arial,sans-serif;color:#34443d;overflow-wrap:anywhere">${richText(lines.join('\n'),accent)}</p>`;
     if(layout==='editorial' && titled)return `<tr><td class="email-pad" style="padding:24px 40px;border-top:1px solid #e5e9e6"><table role="presentation" width="100%" cellspacing="0" cellpadding="0"><tr><td width="34" valign="top" style="color:${accent};font:700 13px Arial;padding-top:2px">${String(index).padStart(2,'0')}</td><td>${body}</td></tr></table></td></tr>`;
     return `<tr><td class="email-pad" style="padding:${titled?'20px':'12px'} 40px">${body}</td></tr>`;
   }).join('');
-  const logo=`<span style="font:700 15px/1.6 Arial,sans-serif;letter-spacing:1px;overflow-wrap:anywhere">${escapeHtml(identity.company)}</span>`;
+  const logo=brandLogo(identity);
   const heroContent=`${kicker?`<p style="font:700 10px/1.7 Arial,sans-serif;letter-spacing:2px;margin:0 0 18px">${kicker}</p>`:''}${heading?`<h1 style="font:${layout==='executive'?'normal 38px/1.2 Georgia,serif':'700 38px/1.15 Arial,sans-serif'};letter-spacing:-1px;margin:0;overflow-wrap:anywhere">${heading}</h1>`:''}`;
   let hero='';
   if(layout==='bold')hero=`<tr><td class="email-pad" style="padding:28px 40px;background:${ink};color:white">${logo}</td></tr><tr><td class="email-pad" style="padding:46px 40px;background:${accent};color:${buttonInk(accent)}">${heroContent}</td></tr>`;
@@ -3072,6 +3074,6 @@ export function renderEmail(campaign:RenderInput,identity:Identity,recipient?:{n
   else hero=`<tr><td class="email-pad" style="padding:34px 40px 24px;color:${ink};border-top:5px solid ${accent}">${logo}</td></tr>${heading?`<tr><td class="email-pad" style="padding:24px 40px;color:${ink}">${heroContent}</td></tr>`:''}`;
   const href=safeLink(design?.buttonUrl || '');
   const cta=design?.buttonLabel && href?`<tr><td class="email-pad" style="padding:24px 40px 38px" align="${layout==='invitation'?'center':'left'}"><table role="presentation" cellspacing="0" cellpadding="0"><tr><td bgcolor="${accent}" style="border-radius:5px;background:${accent}"><a href="${escapeHtml(href)}" style="display:inline-block;border:1px solid ${accent};border-radius:5px;padding:15px 24px;font:700 14px/1.5 Arial,sans-serif;text-decoration:none;color:${buttonInk(accent)}">${text(design.buttonLabel)}</a></td></tr></table></td></tr>`:'';
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><title>${text(campaign.subject || identity.company)}</title><style>@media screen and (max-width:600px){.email-shell{width:100%!important}.email-pad{padding-left:24px!important;padding-right:24px!important}h1{font-size:30px!important}.outer-pad{padding:16px 8px!important}}body{margin:0}a:focus{outline:2px solid currentColor;outline-offset:3px}</style></head><body style="margin:0;background:${bg};font-family:Arial,sans-serif"><div style="display:none;font-size:1px;line-height:1px;color:${bg};max-height:0;max-width:0;opacity:0;overflow:hidden;mso-hide:all">${text(campaign.preview || '')}</div><table role="presentation" width="100%" cellspacing="0" cellpadding="0" bgcolor="${bg}"><tr><td class="outer-pad" align="center" style="padding:36px 16px"><table role="presentation" class="email-shell" width="600" cellspacing="0" cellpadding="0" style="width:100%;max-width:600px;background:#ffffff;border-collapse:collapse">${hero}<tr><td style="height:20px;font-size:0">&nbsp;</td></tr>${paragraphs}${cta}<tr><td class="email-pad" style="padding:28px 40px;border-top:1px solid #e5e9e6;background:#fafbf9;color:#68746d;font:12px/1.8 Arial,sans-serif"><strong>${escapeHtml(identity.company)}</strong><br>${escapeHtml(identity.address || 'Add your company postal address in Settings.')}<br>${recipient?`<a href="${escapeHtml(safeLink(recipient.unsubscribeUrl))}" style="color:#526459;text-decoration:underline">Unsubscribe from marketing emails</a>`:'<span style="font-size:11px">Preview only. A working unsubscribe link is required before sending.</span>'}</td></tr></table></td></tr></table></body></html>`;
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><title>${text(campaign.subject || identity.company)}</title><style>@media screen and (max-width:600px){.email-shell{width:100%!important}.email-pad{padding-left:24px!important;padding-right:24px!important}h1{font-size:30px!important}.outer-pad{padding:16px 8px!important}}body{margin:0}a:focus{outline:2px solid currentColor;outline-offset:3px}</style></head><body style="margin:0;background:${bg};font-family:Arial,sans-serif"><div style="display:none;font-size:1px;line-height:1px;color:${bg};max-height:0;max-width:0;opacity:0;overflow:hidden;mso-hide:all">${text(campaign.preview || '')}</div><table role="presentation" width="100%" cellspacing="0" cellpadding="0" bgcolor="${bg}"><tr><td class="outer-pad" align="center" style="padding:36px 16px"><table role="presentation" class="email-shell" width="600" cellspacing="0" cellpadding="0" style="width:100%;max-width:600px;background:#ffffff;border-collapse:collapse">${hero}<tr><td style="height:20px;font-size:0">&nbsp;</td></tr>${renderMediaRows(design,'above',accent,buttonInk(accent),resolve)}${paragraphs}${renderMediaRows(design,'below',accent,buttonInk(accent),resolve)}${cta}<tr><td class="email-pad" style="padding:28px 40px;border-top:1px solid #e5e9e6;background:#fafbf9;color:#68746d;font:12px/1.8 Arial,sans-serif"><strong>${escapeHtml(identity.company)}</strong>${brandFooter(identity)}<br>${escapeHtml(identity.address || 'Add your company postal address in Settings.')}<br>${recipient?`<a href="${escapeHtml(safeLink(recipient.unsubscribeUrl))}" style="color:#526459;text-decoration:underline">Unsubscribe from marketing emails</a>`:'<span style="font-size:11px">Preview only. A working unsubscribe link is required before sending.</span>'}</td></tr></table></td></tr></table></body></html>`;
 }
 

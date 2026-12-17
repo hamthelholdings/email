@@ -1,3 +1,4 @@
+import {validMediaDesign,plainMedia,plainBrand,webLink} from '../src/email-media.ts';
 import {renderEmail,escapeHtml} from '../src/templates.ts';
 export class DeliveryError extends Error {status:number;constructor(status:number,message:string){super(message);this.status=status;}}
 export function reject(status:number,message:string):never{throw new DeliveryError(status,message);}
@@ -15,10 +16,11 @@ export function eligible(contact:any,segment='All subscribers',suppressed:string
 export function validateMessage(c:any){
  if(!c||typeof c.subject!=='string'||!c.subject.trim()||c.subject.length>250||/[\r\n]/.test(c.subject))reject(400,'Add a subject of up to 250 characters on one line.');
  if(typeof c.body!=='string'||!c.body.trim()||c.body.length>100000)reject(400,'Add a message of up to 100,000 characters.');
+ if(!validMediaDesign(c.design))reject(400,'The email contains invalid content blocks.');
  if(c.design){for(const k of ['title','kicker','buttonLabel','buttonUrl','accent','templateId'])if(typeof c.design[k]!=='string'||c.design[k].length>2000)reject(400,'The email design contains invalid values.');}
 }
 export function renderForRecipient(campaign:any,identity:any,name:string,unsubscribeUrl:string){return renderEmail(campaign,identity,{name:name||'there',unsubscribeUrl});}
-export function textForRecipient(c:any,settings:any,name:string,url:string){return c.body.replaceAll('{{name}}',name||'there').replaceAll('{{company}}',settings.company)+'\n\n'+settings.company+'\n'+settings.address+'\nUnsubscribe: '+url;}
+export function textForRecipient(c:any,settings:any,name:string,url:string){const resolve=(s:string)=>s.replaceAll('{{name}}',name||'there').replaceAll('{{company}}',settings.company);const href=webLink(c.design?.buttonUrl);return [plainMedia(c.design,'above',resolve),resolve(c.body),plainMedia(c.design,'below',resolve),href&&c.design?.buttonLabel?resolve(c.design.buttonLabel)+': '+href:'',settings.company+'\n'+settings.address,plainBrand(settings),'Unsubscribe: '+url].filter(Boolean).join('\n\n');}
 export const eventStatus=(event:string)=>(({delivered:'delivered',hard_bounce:'failed',soft_bounce:'failed',blocked:'failed',invalid:'failed',spam:'failed'} as Record<string,string>)[event]||null);
 export function unsubscribePage(done=false){return `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Email preferences — Hamthel Mail Room</title><body style="font:16px/1.7 Arial;margin:50px auto;padding:24px;max-width:460px;color:#263c30"><h1 style="font-size:26px">${done?'You’re unsubscribed.':'Email preferences'}</h1><p>${done?'You will no longer receive marketing emails from this company.':'Choose below to stop receiving marketing emails from this company.'}</p>${done?'':'<form method="post"><button style="background:#324f3d;color:white;border:0;border-radius:6px;padding:14px 22px;font:inherit">Unsubscribe</button></form>'}<p style="font-size:12px;color:#778471">Hamthel Mail Room</p></body></html>`;}
 export {escapeHtml};
