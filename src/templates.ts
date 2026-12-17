@@ -21,7 +21,7 @@ export const templates: EmailTemplate[] = [
   {id:'seasonal',name:'A season of good things',tag:'Seasonal',description:'Forest green, warm cream, and an understated seasonal finish.',layout:'invitation',accent:'#735b25',background:'#f7f1e4',ink:'#234737',kicker:'WARM WISHES FROM OUR TEAM',title:'Here’s to the moments that matter.',buttonLabel:'See what’s ahead',subject:'Warm wishes from {{company}}',body:'Hi {{name}},\n\nAs a new season begins, we’re taking a moment to appreciate the people who make our work meaningful.\n\nThank you for being part of the {{company}} community. We hope the days ahead bring good opportunities and moments worth celebrating.\n\nLOOKING AHEAD\nAdd seasonal news, confirmed opening hours, or a helpful update for your customers.\n\nWith warm wishes,\nThe {{company}} team'},
   {id:'team',name:'Inside the company',tag:'Company updates',description:'Bright blue accents and clear sections for internal updates.',layout:'editorial',accent:'#135eaf',background:'#eaf3fc',ink:'#173b60',kicker:'INSIDE {{company}}',title:'One team. Moving forward.',buttonLabel:'View the update',subject:'Your team update from {{company}}',body:'Hi {{name}},\n\nHere’s a quick look at what’s happening across our team.\n\nTHIS WEEK’S PRIORITIES\nShare the key focus areas, owners, and confirmed deadlines.\n\nWINS WORTH SHARING\nRecognize the people and progress making a difference.\n\nDATES FOR YOUR DIARY\nAdd upcoming meetings, deadlines, or company events.\n\nThank you for everything you bring to the team.\n\nThe {{company}} team'},
   {id:'milestone',name:'A milestone worth sharing',tag:'Announcement',description:'Rich burgundy and rose for a confident company celebration.',layout:'executive',accent:'#923c59',background:'#f8edf0',ink:'#482335',kicker:'A MOMENT TO CELEBRATE',title:'Look how far we’ve come.',buttonLabel:'Discover our story',subject:'A new milestone for {{company}}',body:'Hi {{name}},\n\nWe have a company milestone to share, and we’re glad you’re part of the story.\n\nTHE MOMENT\nDescribe the achievement using confirmed facts and figures.\n\nTHE PEOPLE BEHIND IT\nRecognize the customers, partners, and team members who helped make it happen.\n\nWHAT COMES NEXT\nShare the next chapter and what your community can look forward to.\n\nThank you for being with us.\n\nThe {{company}} team'},
-  ...[
+  ...([
   {
     "id": "expanded-0-0",
     "name": "Onboarding",
@@ -3022,7 +3022,7 @@ export const templates: EmailTemplate[] = [
     "layout": "letter",
     "body": "Hi {{name}},\n\nWe are reaching out from {{company}} regarding final follow-up.\n\nDETAILS\n[Add the confirmed information, relevant dates and context for this final follow-up.]\n\nNEXT STEPS\nPlease reply with an update or let us know if you need additional time.\n\nKind regards,\nThe {{company}} team"
   }
-],
+] satisfies EmailTemplate[]),
 ];
 
 export function defaultDesign(t: EmailTemplate): EmailDesign {

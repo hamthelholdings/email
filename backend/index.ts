@@ -14,8 +14,9 @@ Deno.serve(async(req:Request)=>{
   if(req.method!=='POST')fail(405,'Method not allowed.');
   const supplied=req.headers.get('x-mailroom-proxy')||'';
   if(!supplied)fail(401,'Application access required.');
-  const configs=await db('mr2_config?id=eq.1&select=claimed,bridge_hash,setup_hash');const cfg=configs?.[0];
-  if(!cfg||!equal(await digest(supplied),cfg.bridge_hash))fail(401,'Application access required.');
+  const configs=await db('mr2_config?id=eq.1&select=claimed,bridge_hash,setup_hash,cloudflare_bridge_hash');const cfg=configs?.[0];
+  const suppliedHash=await digest(supplied);
+  if(!cfg||(!equal(suppliedHash,cfg.bridge_hash)&&!equal(suppliedHash,cfg.cloudflare_bridge_hash)))fail(401,'Application access required.');
   const text=await req.text();if(text.length>2100000)fail(413,'Request is too large.');
   let input;try{input=JSON.parse(text)}catch{fail(400,'Invalid request.');}
   const {path,method,body:b={},session='',ip='unknown'}=input;

@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import {templates,defaultDesign,renderEmail,safeLink} from '../src/templates.ts';
 const company={company:'Example Company',address:'12 Example Road',color:'#24634b'};
 test('every template renders a complete responsive email with its own layout and palette',()=>{
-  assert.equal(templates.length,12);
-  assert.equal(new Set(templates.map(t=>t.id)).size,12);
+  assert.equal(templates.length,212);
+  assert.equal(new Set(templates.map(t=>t.id)).size,templates.length);
   assert.equal(new Set(templates.map(t=>t.layout)).size,6);
   for(const t of templates){
     const html=renderEmail({...t,preview:'Your latest update',design:{...defaultDesign(t),buttonUrl:'https://example.com/details'}},company);
