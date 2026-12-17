@@ -72,3 +72,16 @@ test('text-only editing preserves original artwork, even if a model suggests a n
  const visual=editCampaign(current,{action:'edit_campaign',changes:['imagePrompt'],imagePrompt:'Gold banner'},brand,[],'Replace the hero image with gold artwork','https://media.example/new.png');
  assert.equal(visual.design.blocks[0].src,'https://media.example/new.png');
 });
+
+import {exactTextEdit} from '../src/ai-plans.ts';
+test('a precise headline edit cannot be confused with the inbox subject',()=>{
+ const e=exactTextEdit('Change only the headline to Merry Christmas from Hamthel Holdings. Keep the image and all other elements unchanged.');
+ assert.deepEqual(e,{field:'title',value:'Merry Christmas from Hamthel Holdings'});
+ const current=toSavedTemplate({...plan,action:'template',title:'Original heading'},brand,'Create a template','https://media.example/original.jpg');
+ const revised=editSavedTemplate(current,{action:'edit_template',changes:[e.field],[e.field]:e.value},brand,'Change only the headline');
+ assert.equal(revised.subject,current.subject);
+ assert.equal(revised.design.title,'Merry Christmas from Hamthel Holdings');
+ assert.deepEqual(revised.design.blocks,current.design.blocks);
+ assert.deepEqual(exactTextEdit('Set the subject line to A Season of Joy — Hamthel Holdings.'),{field:'subject',value:'A Season of Joy — Hamthel Holdings'});
+ assert.equal(exactTextEdit('Change the headline to Hello and add an image'),null);
+});

@@ -29,6 +29,16 @@ export function requestsVisual(prompt:string,editing=false){
  if(editing)return new RegExp('\\b(?:replace|change|update|add|generate|create|include|design|make|produce|draw|render)\\b(?:(?!\\b(?:subject|headline|title|body|text|copy|button|link|layout|preview|name|audience)\\b)[^.!?\\n]){0,65}\\b'+visualWord+'\\b','i').test(prompt);
  return new RegExp('\\b'+visualWord+'\\b','i').test(prompt)&&/\b(create|generate|design|add|include|make|with|show|produce|replace|change|update|draw|render)\b/i.test(prompt);
 }
+// Precisely worded single-field edits must not rely on a model confusing an email
+// subject with a visible design headline. Keep the user's explicit value intact.
+export function exactTextEdit(prompt:string):{field:string;value:string}|null{
+ const m=prompt.trim().match(/^(?:please\s+)?(?:change|set|update|replace)\s+(?:only\s+|just\s+)?(?:the\s+)?(subject(?: line)?|(?:email |hero |main |visible )?headline|(?:design )?title|preheader|preview text|button label|template name|campaign name)\s+(?:to|with)\s+(.+)$/is);
+ if(!m)return null;
+ const value=m[2].replace(/\s*[.!?]\s+(?:keep|leave|retain|preserve|do not|don't)\s+[\s\S]*$/i,'').trim().replace(/^["“']([\s\S]*)["”']$/,'$1').replace(/[.]$/,'');
+ if(!value||/\b(?:and (?:change|update|set|replace|add|remove|include|make|rewrite|generate)|also (?:change|update|set|replace|add|remove))\b/i.test(value))return null;
+ const label=m[1].toLowerCase(),field=label.startsWith('subject')?'subject':label.includes('headline')||label.includes('title')?'title':label==='preheader'||label==='preview text'?'preview':label==='button label'?'buttonLabel':'name';
+ return {field,value};
+}
 export function normalizeSchedule(v:unknown,now=Date.now()){
  const s=clean(v,50);if(!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?(?:Z|[+-]\d{2}:\d{2})$/.test(s))return undefined;
  const t=Date.parse(s);return Number.isFinite(t)&&t>now&&t<now+366*86400000?new Date(t).toISOString():undefined;

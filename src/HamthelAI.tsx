@@ -5,7 +5,7 @@ import {templates} from './templates';
 import {BRAND_LINKS} from './email-media';
 import type {BrandIdentity} from './email-media';
 import type {DeliveryStatus} from './Delivery';
-import {clean,validPlan,toCampaign,toSequence,CHOOSE_AUDIENCE,toSavedTemplate,editCampaign,editSavedTemplate,editSequence,isEditRequest,aiLayouts,normalizeAiPlan,commandLinks,preservesVisual,requestsVisual} from './ai-plans';
+import {clean,validPlan,toCampaign,toSequence,CHOOSE_AUDIENCE,toSavedTemplate,editCampaign,editSavedTemplate,editSequence,isEditRequest,aiLayouts,normalizeAiPlan,commandLinks,preservesVisual,requestsVisual,exactTextEdit} from './ai-plans';
 import type {AiCampaign,AiSequence,SavedTemplate,DraftForAI} from './ai-plans';
 type Msg={role:'user'|'assistant';text:string;campaign?:AiCampaign;sequence?:AiSequence;template?:SavedTemplate;image?:string;updated?:boolean};
 export type AiTarget={type:'campaign';item:DraftForAI}|{type:'template';item:SavedTemplate}|{type:'sequence';item:AiSequence};
@@ -36,7 +36,7 @@ export default function HamthelAI(p:Props){
   const prompt=input.trim();if(!prompt||running.current||!live.current)return;const target=resolveTarget(prompt);
   running.current=true;setBusy(true);setError('');setCommand('');push({role:'user',text:prompt});setStage('Understanding your request…');
   try{
-   const r=await api<{plan:unknown}>('ai/command',{prompt,context:context(target)});const plan=normalizeAiPlan(r.plan);if(!validPlan(plan))throw Error('The AI returned an invalid plan. Try again.');
+   const r=await api<{plan:unknown}>('ai/command',{prompt,context:context(target)});const exact=target&&target.type!=='sequence'?exactTextEdit(prompt):null;const plan=exact&&target?{action:'edit_'+target.type,targetId:target.item.id,changes:[exact.field],[exact.field]:exact.value}:normalizeAiPlan(r.plan);if(!validPlan(plan))throw Error('The AI returned an invalid plan. Try again.');
    // Validate the draft before spending an image generation request.
    if(plan.action==='template'||plan.action==='campaign')toCampaign(plan,latest.current.brand,latest.current.tags,prompt);
    const editing=plan.action.startsWith('edit_'), keepImage=preservesVisual(prompt), askedImage=requestsVisual(prompt,editing);
