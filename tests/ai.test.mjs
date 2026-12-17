@@ -55,3 +55,20 @@ test('worker normalizes alternate model edit formats without permitting arbitrar
 test('an AI-generated title provides a safe subject when the model omits a subject',()=>{
  const t=toSavedTemplate({action:'template',title:'A season of joy',body:'Warm holiday wishes to everyone.',layout:'seasonal'},brand,'Create a holiday template','https://media.example/christmas.png');assert.equal(t.subject,'A season of joy');assert.equal(t.design.blocks[0].src,'https://media.example/christmas.png');
 });
+
+import {requestsVisual,preservesVisual} from '../src/ai-plans.ts';
+test('text-only editing preserves original artwork, even if a model suggests a new image',()=>{
+ const prompt='Change only the subject to A Season of Joy. Keep the rest of the content, layout and image unchanged.';
+ assert.equal(preservesVisual(prompt),true);
+ assert.equal(requestsVisual(prompt,true),false);
+ assert.equal(requestsVisual('Change the subject line; the current image looks good.',true),false);
+ assert.equal(requestsVisual('Replace the hero image with a gold holiday banner.',true),true);
+ assert.equal(requestsVisual('Rewrite the text and add a fresh festive image.',true),true);
+ assert.equal(requestsVisual('Generate a premium navy-and-gold festive marketing banner without text or logo.'),true);
+ assert.equal(preservesVisual('Create a text-only template without images.'),true);
+ const current=toCampaign(plan,brand,[],'Create a campaign','https://media.example/hero.png');
+ const revised=editCampaign(current,{action:'edit_campaign',changes:['subject'],subject:'A Season of Joy'},brand,[],prompt,'https://media.example/unwanted.png');
+ assert.equal(revised.subject,'A Season of Joy');assert.deepEqual(revised.design.blocks,current.design.blocks);
+ const visual=editCampaign(current,{action:'edit_campaign',changes:['imagePrompt'],imagePrompt:'Gold banner'},brand,[],'Replace the hero image with gold artwork','https://media.example/new.png');
+ assert.equal(visual.design.blocks[0].src,'https://media.example/new.png');
+});

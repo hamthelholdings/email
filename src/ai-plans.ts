@@ -18,6 +18,17 @@ export function normalizeAiPlan(v:unknown):unknown{
 }
 export function validPlan(v:unknown):v is AiPlan{return !!v&&typeof v==='object'&&['campaign','sequence','answer','template','edit_campaign','edit_template','edit_sequence','navigate'].includes((v as AiPlan).action)}
 export const commandLinks=(prompt:string)=>[...new Set((prompt.match(/https?:\/\/[^\s<>"']+/g)||[]).map(u=>webLink(u.replace(/[.,;!?]+$/,''))).filter(Boolean))].slice(0,8);
+const visualWord='(?:images?|banners?|visuals?|posters?|flyers?|graphics?|photographs?|photos?|pictures?|illustrations?|artwork)';
+export function preservesVisual(prompt:string){
+ return new RegExp('\\b(?:keep|retain|preserve|leave|do not (?:change|replace|edit|generate|touch)|don\\u0027t (?:change|replace|edit|generate|touch)|without (?:changing|replacing|editing))\\b[^.!?\\n]{0,130}\\b'+visualWord+'\\b','i').test(prompt)
+ ||new RegExp('\\b'+visualWord+'\\b[^.!?\\n]{0,40}\\b(?:unchanged|as (?:it|they) (?:is|are)|the same)\\b','i').test(prompt)
+ ||new RegExp('\\b(?:no (?:new )?|without (?:an? )?)'+visualWord+'\\b','i').test(prompt);
+}
+export function requestsVisual(prompt:string,editing=false){
+ if(preservesVisual(prompt))return false;
+ if(editing)return new RegExp('\\b(?:replace|change|update|add|generate|create|include|design|make|produce|draw|render)\\b(?:(?!\\b(?:subject|headline|title|body|text|copy|button|link|layout|preview|name|audience)\\b)[^.!?\\n]){0,65}\\b'+visualWord+'\\b','i').test(prompt);
+ return new RegExp('\\b'+visualWord+'\\b','i').test(prompt)&&/\b(create|generate|design|add|include|make|with|show|produce|replace|change|update|draw|render)\b/i.test(prompt);
+}
 export function normalizeSchedule(v:unknown,now=Date.now()){
  const s=clean(v,50);if(!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?(?:Z|[+-]\d{2}:\d{2})$/.test(s))return undefined;
  const t=Date.parse(s);return Number.isFinite(t)&&t>now&&t<now+366*86400000?new Date(t).toISOString():undefined;
@@ -100,7 +111,7 @@ export function editCampaign(target:DraftForAI,plan:AiPlan,brand:BrandIdentity,t
   else if(segment===CHOOSE_AUDIENCE)c.segment=segment;
  }
  if(changed(plan,'scheduledAt')&&/\b(schedule|send|deliver|tomorrow|at \d)\b/i.test(prompt)){const schedule=normalizeSchedule(plan.scheduledAt);if(schedule)c.suggestedSchedule=schedule;}
- if(imageUrl&&webLink(imageUrl,true)){
+ if(imageUrl&&webLink(imageUrl,true)&&requestsVisual(prompt,true)){
   const block={...newBlock('image'),src:imageUrl,alt:'AI-generated campaign visual',placement:'above' as const};
   const old=design.blocks.findIndex(b=>b.type==='image');
   if(old>=0&&/\b(replace|change|update|new image|redesign)\b/i.test(prompt))design.blocks=design.blocks.map((b,i)=>i===old?block:b);
@@ -110,7 +121,7 @@ export function editCampaign(target:DraftForAI,plan:AiPlan,brand:BrandIdentity,t
  for(const url of commandLinks(prompt).filter(u=>u!==design.buttonUrl&&!design.blocks.some(b=>b.href===u||b.src===u))){
   if(design.blocks.length>=MAX_BLOCKS)break;
   if(/^https?:\/\/(?:www\.)?(?:youtube\.com|youtu\.be|vimeo\.com)\//i.test(url))design.blocks.push({...newBlock('video'),href:url,title:'Watch video'});
-  else if(/\.(?:png|jpe?g|webp|gif)(?:\?|$)/i.test(url)&&webLink(url,true))design.blocks.push({...newBlock('image'),src:url,alt:'Campaign image'});
+  else if(/\.(?:png|jpe?g|webp|gif)(?:\?|$)/i.test(url)&&webLink(url,true)){if(requestsVisual(prompt,true))design.blocks.push({...newBlock('image'),src:url,alt:'Campaign image'});}
   else design.blocks.push({...newBlock('link'),href:url,title:'Learn more'});
  }
  return c;

@@ -5,7 +5,7 @@ import {templates} from './templates';
 import {BRAND_LINKS} from './email-media';
 import type {BrandIdentity} from './email-media';
 import type {DeliveryStatus} from './Delivery';
-import {clean,validPlan,toCampaign,toSequence,CHOOSE_AUDIENCE,toSavedTemplate,editCampaign,editSavedTemplate,editSequence,isEditRequest,aiLayouts,normalizeAiPlan,commandLinks} from './ai-plans';
+import {clean,validPlan,toCampaign,toSequence,CHOOSE_AUDIENCE,toSavedTemplate,editCampaign,editSavedTemplate,editSequence,isEditRequest,aiLayouts,normalizeAiPlan,commandLinks,preservesVisual,requestsVisual} from './ai-plans';
 import type {AiCampaign,AiSequence,SavedTemplate,DraftForAI} from './ai-plans';
 type Msg={role:'user'|'assistant';text:string;campaign?:AiCampaign;sequence?:AiSequence;template?:SavedTemplate;image?:string;updated?:boolean};
 export type AiTarget={type:'campaign';item:DraftForAI}|{type:'template';item:SavedTemplate}|{type:'sequence';item:AiSequence};
@@ -39,11 +39,11 @@ export default function HamthelAI(p:Props){
    const r=await api<{plan:unknown}>('ai/command',{prompt,context:context(target)});const plan=normalizeAiPlan(r.plan);if(!validPlan(plan))throw Error('The AI returned an invalid plan. Try again.');
    // Validate the draft before spending an image generation request.
    if(plan.action==='template'||plan.action==='campaign')toCampaign(plan,latest.current.brand,latest.current.tags,prompt);
-   let image:string|undefined=commandLinks(prompt).find(url=>/\.(png|jpe?g|webp|gif)(?:\?|$)/i.test(url)&&url.startsWith('https://'));let imageNote='';
-   const askedImage=/\b(image|images|banner|visual|poster|flyer|graphic|photograph|photo|picture|illustration|artwork)\b/i.test(prompt)&&/\b(create|generate|design|add|include|make|with|show|produce|replace|change|update)\b/i.test(prompt);
-   const needsTemplateImage=plan.action==='template'&&!/\b(no (?:image|images|picture|pictures)|without (?:an? )?(?:image|images|picture|pictures))\b/i.test(prompt);
-   const imagePrompt=clean(plan.imagePrompt,1000)||(needsTemplateImage?'Premium editorial email hero artwork for '+clean(plan.name,140)+'; '+clean(plan.title,180)+', festive or topic-appropriate imagery, no text, no logo.':'');
-   if(!image&&(askedImage||needsTemplateImage)&&imagePrompt){
+   const editing=plan.action.startsWith('edit_'), keepImage=preservesVisual(prompt), askedImage=requestsVisual(prompt,editing);
+   let image:string|undefined=(!keepImage&&(!editing||askedImage))?commandLinks(prompt).find(url=>/\.(png|jpe?g|webp|gif)(?:\?|$)/i.test(url)&&url.startsWith('https://')):undefined;let imageNote='';
+   const needsTemplateImage=plan.action==='template'&&!keepImage;
+   const imagePrompt=clean(plan.imagePrompt,1000)||((needsTemplateImage||askedImage)?'Premium editorial email artwork for '+(clean(plan.name,140)||target?.item.name||latest.current.brand.company)+'; '+clean(plan.title,180)+'; '+clean(prompt,450)+'. No text, no logo.':'');
+   if(!image&&!keepImage&&(askedImage||needsTemplateImage)&&imagePrompt){
     setStage('Creating your visual…');try{const media=await api<{url:string}>('ai/image',{prompt:imagePrompt});image=media.url}catch(e){imageNote=' Image generation was unavailable: '+(e as Error).message}
    }
    if(!live.current)return;
