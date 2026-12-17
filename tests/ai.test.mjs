@@ -33,3 +33,22 @@ test('AI proxy requires session and backend daily authorization before inference
  assert.equal((await proxy.fetch(req('abcdef'),env)).status,200);assert.equal(invoked,true);
  }finally{globalThis.fetch=original}
 });
+
+import {editCampaign,toSavedTemplate,useSavedTemplate,editSavedTemplate,validPlan} from '../src/ai-plans.ts';
+test('AI edits the existing draft in place and preserves unchanged fields and media',()=>{
+ const current=toCampaign(plan,brand,['Property'],'Send to all subscribers','https://media.example/hero.png');
+ const edited=editCampaign(current,{action:'edit_campaign',changes:['subject'],subject:'A warmer subject',body:'Do not overwrite',segment:'Property'},brand,['Property'],'Change the subject');
+ assert.equal(edited.id,current.id);assert.equal(edited.subject,'A warmer subject');assert.equal(edited.body,current.body);assert.equal(edited.segment,current.segment);assert.deepEqual(edited.design.blocks,current.design.blocks);
+ assert.throws(()=>editCampaign(current,{action:'edit_campaign',changes:['body'],body:'changed'},brand,[],'What is our performance?'));
+});
+test('generated templates retain an image and design when reused, while creating separate campaign IDs',()=>{
+ const t=toSavedTemplate({...plan,action:'template',layout:'property',accent:'#9a7029',category:'Seasonal'},brand,'Create a Christmas template','https://media.example/festive.jpg');
+ const c=useSavedTemplate(t);assert.notEqual(c.id,t.id);assert.equal(c.design.templateId,'property');assert.equal(c.design.accent,'#9a7029');assert.equal(c.design.blocks[0].src,'https://media.example/festive.jpg');assert.equal(c.segment,CHOOSE_AUDIENCE);assert.notEqual(c.design.blocks[0].id,t.design.blocks[0].id);
+ const revised=editSavedTemplate(t,{action:'edit_template',changes:['title'],title:'Merry Christmas'},brand,'Change the headline');assert.equal(revised.id,t.id);assert.equal(revised.design.title,'Merry Christmas');assert.equal(revised.design.blocks[0].src,t.design.blocks[0].src);
+ assert.equal(validPlan({action:'navigate',page:'Templates'}),true);
+});
+test('worker normalizes alternate model edit formats without permitting arbitrary fields',async()=>{
+ const env={AI:{run:async()=>({response:{action:'edit_campaign',targetId:'existing',changes:[{field:'subject',value:'New subject'},{body:'New copy'},{id:'malicious'},{field:'targetId',value:'other'}]}})}};
+ const r=await engine.fetch(new Request('https://mailroom-ai.internal/run',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({kind:'command',prompt:'Edit',context:'{}'})}),env);
+ const p=(await r.json()).plan;assert.deepEqual(p.changes,['subject','body']);assert.equal(p.subject,'New subject');assert.equal(p.body,'New copy');assert.equal(p.targetId,'existing');assert.equal(p.id,undefined);
+});

@@ -34,7 +34,7 @@ export default {async fetch(request,env){
    if(!session)return respond(401,{error:'Please sign in to continue.'});
    if(!env.AI_ENGINE)return respond(503,{error:'Hamthel AI is awaiting hosting configuration.'});
    const kind=path.split('/')[1];
-   if(kind==='command'&&(typeof body.prompt!=='string'||!body.prompt.trim()||body.prompt.length>4000||typeof body.context!=='string'||body.context.length>6500))return respond(400,{error:'Enter a command under 4,000 characters.'});
+   if(kind==='command'&&(typeof body.prompt!=='string'||!body.prompt.trim()||body.prompt.length>4000||typeof body.context!=='string'||body.context.length>24000))return respond(400,{error:'Enter a command under 4,000 characters.'});
    if(kind==='voice'&&(typeof body.audio!=='string'||body.audio.length>1600000||body.audio.length<30))return respond(400,{error:'Choose a short recording under 1.2 MB.'});
    if(kind==='image'&&(typeof body.prompt!=='string'||!body.prompt.trim()||body.prompt.length>1000))return respond(400,{error:'Enter an image description.'});
    const permit=await callBackend('ai/authorize','POST',{kind});const allowance=await permit.json();
